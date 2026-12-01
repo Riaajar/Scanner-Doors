@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>DOORS Scanner OS</title>
+<meta name="theme-color" content="#32412c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanner OS">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --case-green: #4c5d43;
+    --case-dark: #32412c;
+    --case-light: #65795a;
+    --screen-bg: #081e0c;
+    --screen-phosphor: #46ff6a;
+    --screen-dim: #1c7c30;
+    --btn-red: #8e382e;
+    --btn-red-active: #b84b3e;
+    --btn-green: #388844;
+    --btn-green-active: #4db85c;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #1b221a 0%, #0b0e0b 100%);
+    font-family: 'Courier New', Courier, monospace;
+    color: #e4efe0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: env(safe-area-inset-top, 6px);
+    padding-bottom: env(safe-area-inset-bottom, 8px);
+  }
+
+  .app-bar {
+    width: 100%;
+    max-width: 440px;
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .app-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: bold;
+    font-size: 13px;
+    letter-spacing: 0.8px;
+    color: #9ed9a5;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #46ff6a;
+    box-shadow: 0 0 6px #46ff6a;
+  }
+
+  .status-dot.off {
+    background: #555;
+    box-shadow: none;
+  }
+
+  .bar-actions {
+    display: flex;
+    gap: 5px;
+  }
+
+  .chip-btn {
+    background: #232d21;
+    border: 1px solid #4d6346;
+    color: #c8e6c2;
+    padding: 5px 8px;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .chip-btn:active {
+    transform: scale(0.95);
+    background: #334230;
+  }
+
+  .chip-btn.highlight {
+    background: #234729;
+    border-color: #46ff6a;
+    color: #8aff9f;
+  }
+
+  .scanner-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 390px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    min-height: 0;
+  }
+
+  .antenna-row {
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+    padding-right: 34px;
+    margin-bottom: -2px;
+  }
+
+  .antenna {
+    width: 7px;
+    height: 24px;
+    background: linear-gradient(90deg, #273223, #586c4f, #273223);
+    border-radius: 4px 4px 0 0;
+    transform: rotate(-10deg);
+    transform-origin: bottom center;
+  }
+
+  .top-lid {
+    width: 100%;
+    background: linear-gradient(145deg, var(--case-light), var(--case-green));
+    border: 3px solid var(--case-dark);
+    border-radius: 14px 14px 6px 6px;
+    padding: 10px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 2px 3px rgba(255, 255, 255, 0.14);
+  }
+
+  .bezel {
+    background: #1d271a;
+    border: 3px solid #293625;
+    border-radius: 9px;
+    padding: 6px;
+  }
+
+  .screen {
+    position: relative;
+    width: 100%;
+    height: clamp(190px, 31dvh, 245px);
+    background: radial-gradient(circle at center, #0e3816 0%, var(--screen-bg) 100%);
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px;
+    color: var(--screen-phosphor);
+    text-shadow: 0 0 6px rgba(70, 255, 106, 0.6);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.88);
+    transition: filter 0.25s ease, background 0.25s ease;
+  }
+
+  .screen.off {
+    background: #050a06;
+    color: transparent;
+    text-shadow: none;
+  }
+
+  .screen.off > *:not(.scanlines) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .screen.flashlight-on {
+    background: radial-gradient(circle at center, #eaffef 0%, #7dff97 65%, #3be35e 100%);
+    color: #06210b;
+    text-shadow: none;
+  }
+
+  .scanlines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 15, 0, 0.26) 3px,
+      rgba(0, 15, 0, 0.26) 4px
+    );
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 2;
+    font-size: 11px;
+    font-weight: bold;
+  }
+
+  .battery-box {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .battery-shell {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    position: relative;
+  }
+
+  .battery-shell::after {
+    content: "";
+    position: absolute;
+    right: -4px;
+    top: 3px;
+    width: 2px;
+    height: 6px;
+    background: currentColor;
+  }
+
+  .bat-bar {
+    width: 8px;
+    height: 10px;
+    background: currentColor;
+    transition: opacity 0.2s;
+  }
+
+  .bat-bar.empty {
+    opacity: 0.14;
+  }
+
+  .bat-bar.low-blink {
+    animation: blink 0.65s infinite alternate;
+  }
+
+  @keyframes blink {
+    from { opacity: 1; }
+    to { opacity: 0.15; }
+  }
+
+  .radar-area {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 2px 0;
+    z-index: 2;
+    min-height: 0;
+  }
+
+  .radar-circle {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    border: 1.5px solid rgba(70, 255, 106, 0.5);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .radar-circle::before {
+    content: "";
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    border: 1px dashed rgba(70, 255, 106, 0.35);
+    border-radius: 50%;
+  }
+
+  .radar-crosshair-h, .radar-crosshair-v {
+    position: absolute;
+    background: rgba(70, 255, 106, 0.25);
+  }
+  .radar-crosshair-h { width: 100%; height: 1px; }
+  .radar-crosshair-v { height: 100%; width: 1px; }
+
+  .radar-sweep {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(70, 255, 106, 0.36) 0deg, rgba(70, 255, 106, 0) 75deg);
+    animation: sweep 3s linear infinite;
+  }
+
+  @keyframes sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .blip {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8aff9f;
+    box-shadow: 0 0 7px #46ff6a;
+    transform: translate(-50%, -50%);
+    transition: all 0.3s ease;
+  }
+
+  .blip.entity {
+    background: #ff4e4e;
+    box-shadow: 0 0 9px #ff2a2a;
+    width: 9px;
+    height: 9px;
+    animation: pulseEntity 0.7s infinite alternate;
+  }
+
+  @keyframes pulseEntity {
+    from { transform: translate(-50%, -50%) scale(0.9); }
+    to { transform: translate(-50%, -50%) scale(1.3); }
+  }
+
+  .blip-label {
+    position: absolute;
+    top: -12px;
+    left: 8px;
+    font-size: 9px;
+    white-space: nowrap;
+    font-weight: bold;
+  }
+
+  .hud-bottom {
+    z-index: 2;
+    font-size: 10.5px;
+    border-top: 1px solid rgba(70, 255, 106, 0.32);
+    padding-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .msg-box {
+    background: rgba(0, 0, 0, 0.35);
+    padding: 3px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hinge {
+    width: 90%;
+    height: 11px;
+    background: linear-gradient(180deg, #263122, #46573e, #232d1f);
+    border-left: 3px solid #1d261a;
+    border-right: 3px solid #1d261a;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+  }
+
+  .hinge-pin {
+    width: 14px;
+    height: 100%;
+    background: #1b2218;
+  }
+
+  .bottom-body {
+    width: 100%;
+    background: linear-gradient(160deg, var(--case-light), var(--case-green));
+    border: 3px solid var(--case-dark);
+    border-radius: 6px 6px 16px 16px;
+    padding: 10px 12px 0 12px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.72), inset 0 2px 3px rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .controls-top-strip {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .pwr-btn {
+    background: #273223;
+    border: 2px solid #1a2217;
+    color: #b7d6b0;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #141a11;
+  }
+
+  .pwr-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  .kb-badge {
+    font-size: 10px;
+    font-weight: bold;
+    color: #d6ebd0;
+    background: rgba(20, 28, 18, 0.55);
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .buttons-deck {
+    width: 100%;
+    background: #3e4d37;
+    border: 2px solid #2b3726;
+    border-radius: 8px;
+    padding: 12px 8px;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .tri-btn {
+    background: none;
+    border: none;
+    padding: 2px;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .tri-btn:active {
+    transform: scale(0.91) translateY(2px);
+  }
+
+  .tri-shape-left {
+    width: 0;
+    height: 0;
+    border-top: 32px solid transparent;
+    border-bottom: 32px solid transparent;
+    border-right: 54px solid var(--btn-red);
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,0.6));
+  }
+
+  .tri-btn:active .tri-shape-left {
+    border-right-color: var(--btn-red-active);
+  }
+
+  .tri-shape-right {
+    width: 0;
+    height: 0;
+    border-top: 32px solid transparent;
+    border-bottom: 32px solid transparent;
+    border-left: 54px solid var(--btn-green);
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,0.6));
+  }
+
+  .tri-btn:active .tri-shape-right {
+    border-left-color: var(--btn-green-active);
+  }
+
+  .btn-hint {
+    font-size: 9.5px;
+    color: #d2e4cc;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+  }
+
+  .speaker-lip {
+    width: calc(100% + 24px);
+    margin-top: 10px;
+    background: linear-gradient(180deg, #5a6d50, #42513b);
+    border-top: 3px solid #2d3828;
+    border-radius: 4px 4px 13px 13px;
+    padding: 8px 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .speaker-dots {
+    display: grid;
+    grid-template-columns: repeat(9, 5px);
+    gap: 4px 7px;
+  }
+
+  .dot {
+    width: 4px;
+    height: 4px;
+    background: #1b2218;
+    border-radius: 50%;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.9);
+  }
+
+  .module-dock {
+    width: 100%;
+    max-width: 410px;
+    padding: 6px 12px 2px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .dock-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: #a9c4a2;
+    font-weight: bold;
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .mod-card {
+    background: #1f281d;
+    border: 1.5px solid #3c4d37;
+    border-radius: 8px;
+    padding: 6px 3px;
+    color: #d3e6ce;
+    font-family: inherit;
+    font-size: 10px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mod-card.active {
+    background: #224427;
+    border-color: #46ff6a;
+    color: #8aff9f;
+    box-shadow: 0 0 8px rgba(70, 255, 106, 0.25);
+  }
+
+  .mod-kb {
+    font-size: 9px;
+    opacity: 0.8;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 50;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: #1a2318;
+    border: 2px solid #46ff6a;
+    border-radius: 12px;
+    padding: 16px;
+    max-width: 350px;
+    width: 100%;
+    color: #e4efe0;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .modal-card h3 {
+    margin: 0 0 8px 0;
+    color: #46ff6a;
+    font-size: 15px;
+  }
+
+  .modal-steps {
+    margin: 8px 0 14px 0;
+    padding-left: 18px;
+  }
+
+  .modal-steps li {
+    margin-bottom: 6px;
+  }
+
+  .modal-btns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="app-bar">
+    <div class="app-title">
+      <span class="status-dot" id="pwrLed"></span>
+      <span>SCANNER OS</span>
+    </div>
+    <div class="bar-actions">
+      <button class="chip-btn" id="btnSpeed">1x</button>
+      <button class="chip-btn" id="btnCharge">🔋 100%</button>
+      <button class="chip-btn highlight" id="btnInstall">📲 App</button>
+    </div>
+  </div>
+
+  <div class="scanner-wrapper">
+    <div class="antenna-row"><div class="antenna"></div></div>
+
+    <div class="top-lid">
+      <div class="bezel">
+        <div class="screen" id="screen">
+          <div class="scanlines"></div>
+
+          <div class="hud-top">
+            <div class="battery-box">
+              <div class="battery-shell">
+                <div class="bat-bar" id="bar1"></div>
+                <div class="bat-bar" id="bar2"></div>
+                <div class="bat-bar" id="bar3"></div>
+                <div class="bat-bar" id="bar4"></div>
+              </div>
+              <span id="batTime">05:00</span>
+            </div>
+            <div id="rangeTag">ALC: 15m</div>
+          </div>
+
+          <div class="radar-area">
+            <div class="radar-circle" id="radar">
+              <div class="radar-crosshair-h"></div>
+              <div class="radar-crosshair-v"></div>
+              <div class="radar-sweep"></div>
+              <div id="blipsContainer"></div>
+            </div>
+          </div>
+
+          <div class="hud-bottom">
+            <div class="hud-row">
+              <span id="modStatus">MOD: NINGUNO</span>
+              <span id="objCount">OBJ: 0</span>
+            </div>
+            <div class="msg-box" id="msgBox">&gt; Sistema listo. Pulsa VERDE.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hinge">
+      <div class="hinge-pin"></div>
+      <div class="hinge-pin"></div>
+    </div>
+
+    <div class="bottom-body">
+      <div class="controls-top-strip">
+        <button class="pwr-btn" id="btnPower">⏻ PWR</button>
+        <div class="kb-badge" id="kbCounter">380 KB (389,120 B)</div>
+      </div>
+
+      <div class="buttons-deck">
+        <button class="tri-btn" id="btnLeft" aria-label="Botón Izquierdo">
+          <div class="tri-shape-left"></div>
+          <span class="btn-hint" id="hintLeft">ALCANCE</span>
+        </button>
+
+        <button class="tri-btn" id="btnRight" aria-label="Botón Derecho">
+          <div class="tri-shape-right"></div>
+          <span class="btn-hint" id="hintRight">ESCANEAR</span>
+        </button>
+      </div>
+
+      <div class="speaker-lip">
+        <div class="speaker-dots" id="speakerDots"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="module-dock">
+    <div class="dock-header">
+      <span>RANURA DE MÓDULOS</span>
+      <span id="modExtraLabel">+0 KB extra</span>
+    </div>
+    <div class="module-grid">
+      <button class="mod-card active" data-mod="none">
+        <span>✖ Base</span>
+        <span class="mod-kb">+0 KB</span>
+      </button>
+      <button class="mod-card" data-mod="entities">
+        <span>👁 Entidades</span>
+        <span class="mod-kb">+75 KB</span>
+      </button>
+      <button class="mod-card" data-mod="flashlight">
+        <span>🔦 Linterna</span>
+        <span class="mod-kb">+25 KB</span>
+      </button>
+      <button class="mod-card" data-mod="translator">
+        <span>🌐 Traductor</span>
+        <span class="mod-kb">+110 KB</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="installModal">
+    <div class="modal-card">
+      <h3>📲 Instalar como App en el Celular</h3>
+      <p>Este Scanner funciona a pantalla completa y sin internet:</p>
+      <ol class="modal-steps">
+        <li>Tocá los <b>3 puntitos (⋮)</b> en Chrome (Android) o <b>Compartir</b> en Safari (iPhone).</li>
+        <li>Elegí <b>"Agregar a la pantalla principal"</b> o <b>"Instalar aplicación"</b>.</li>
+        <li>Abrí <b>Scanner OS</b> desde tu inicio como una app nativa.</li>
+      </ol>
+      <div class="modal-btns">
+        <button class="chip-btn highlight" id="btnNativePrompt" style="display:none;">Instalar ahora</button>
+        <button class="chip-btn" id="btnCloseModal">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('btnNativePrompt').style.display = 'inline-flex';
+  });
+
+  document.getElementById('btnInstall').addEventListener('click', () => {
+    document.getElementById('installModal').classList.add('open');
+  });
+
+  document.getElementById('btnCloseModal').addEventListener('click', () => {
+    document.getElementById('installModal').classList.remove('open');
+  });
+
+  document.getElementById('btnNativePrompt').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('btnNativePrompt').style.display = 'none';
+    document.getElementById('installModal').classList.remove('open');
+  });
+
+  const BASE_KB = 380;
+  const TOTAL_BATTERY_SEC = 300;
+  const MODULES = {
+    none: { name: 'NINGUNO', kb: 0, drainMultiplier: 1.0, hintLeft: 'ALCANCE', hintRight: 'ESCANEAR' },
+    entities: { name: 'DET. ENTIDADES', kb: 75, drainMultiplier: 1.25, hintLeft: 'FILTRO', hintRight: 'RASTREAR' },
+    flashlight: { name: 'LINTERNA', kb: 25, drainMultiplier: 1.4, hintLeft: 'INTENSIDAD', hintRight: 'LUZ ON/OFF' },
+    translator: { name: 'TRADUCTOR', kb: 110, drainMultiplier: 1.15, hintLeft: 'SIG. FRASE', hintRight: 'TRADUCIR' }
+  };
+
+  const TRANSLATIONS = [
+    { raw: 'RUN_NOW // 0x4F', text: 'TRAD: "¡CORRÉ AHORA!"' },
+    { raw: 'HIDE_CLOSET // 0x1A', text: 'TRAD: "ESCONDETE EN EL ARMARIO"' },
+    { raw: 'KEY_ROOM_04 // 0x9C', text: 'TRAD: "LLAVE EN HABITACIÓN 04"' },
+    { raw: 'DONT_LOOK // 0x7E', text: 'TRAD: "NO LO MIRES A LOS OJOS"' }
+  ];
+
+  let state = {
+    powerOn: true,
+    batterySec: TOTAL_BATTERY_SEC,
+    speedMultiplier: 1,
+    rangeMax: 15,
+    activeModule: 'none',
+    flashlightOn: false,
+    torchTrack: null,
+    translatorIdx: 0,
+    entityAlertOnly: false,
+    message: 'Sistema listo. Pulsa VERDE.',
+    objects: [
+      { id: 1, name: 'Llave', dist: 3.4, angle: -35, type: 'item' },
+      { id: 2, name: 'Puerta', dist: 6.2, angle: 12, type: 'item' },
+      { id: 3, name: 'Cajón', dist: 11.8, angle: 65, type: 'item' },
+      { id: 4, name: 'RUSH', dist: 9.5, angle: -70, type: 'entity' },
+      { id: 5, name: 'SCREECH', dist: 4.1, angle: 140, type: 'entity' }
+    ]
+  };
+
+  const dotsContainer = document.getElementById('speakerDots');
+  for (let i = 0; i < 27; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    dotsContainer.appendChild(d);
+  }
+
+  let audioCtx = null;
+  function beep(freq = 620, duration = 0.08, type = 'sine', vol = 0.08) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function vibrate(ms = 25) {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  }
+
+  async function toggleHardwareTorch(enable) {
+    try {
+      if (enable) {
+        if (!state.torchTrack) {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' }
+          });
+          const track = stream.getVideoTracks()[0];
+          const caps = track.getCapabilities ? track.getCapabilities() : {};
+          if (caps.torch) {
+            await track.applyConstraints({ advanced: [{ torch: true }] });
+            state.torchTrack = track;
+            return true;
+          } else {
+            track.stop();
+          }
+        }
+      } else if (state.torchTrack) {
+        await state.torchTrack.applyConstraints({ advanced: [{ torch: false }] });
+        state.torchTrack.stop();
+        state.torchTrack = null;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const min = String(Math.floor(s / 60)).padStart(2, '0');
+    const rem = String(s % 60).padStart(2, '0');
+    return `${min}:${rem}`;
+  }
+
+  function getActiveBars() {
+    if (state.batterySec <= 0) return 0;
+    return Math.max(1, Math.min(4, Math.ceil(state.batterySec / 75)));
+  }
+
+  function updateUI() {
+    const screenEl = document.getElementById('screen');
+    const ledEl = document.getElementById('pwrLed');
+
+    const isAwake = state.powerOn && state.batterySec > 0;
+    screenEl.classList.toggle('off', !isAwake);
+    ledEl.classList.toggle('off', !isAwake);
+    screenEl.classList.toggle('flashlight-on', isAwake && state.flashlightOn);
+
+    const bars = getActiveBars();
+    for (let i = 1; i <= 4; i++) {
+      const barEl = document.getElementById(`bar${i}`);
+      barEl.classList.toggle('empty', i > bars);
+      barEl.classList.toggle('low-blink', i === 1 && bars === 1 && isAwake);
+    }
+    document.getElementById('batTime').textContent = formatTime(state.batterySec);
+
+    const mod = MODULES[state.activeModule];
+    const totalKb = BASE_KB + mod.kb;
+    const totalBytes = totalKb * 1024;
+    document.getElementById('kbCounter').textContent = `${totalKb} KB (${totalBytes.toLocaleString('es-AR')} B)`;
+    document.getElementById('modExtraLabel').textContent = `+${mod.kb} KB extra`;
+    document.getElementById('modStatus').textContent = `MOD: ${mod.name}`;
+    document.getElementById('rangeTag').textContent = `ALC: ${state.rangeMax}m`;
+    document.getElementById('hintLeft').textContent = mod.hintLeft;
+    document.getElementById('hintRight').textContent = mod.hintRight;
+    document.getElementById('msgBox').textContent = `> ${state.message}`;
+
+    const blipsEl = document.getElementById('blipsContainer');
+    blipsEl.innerHTML = '';
+
+    const visibleObjects = state.objects.filter(obj => {
+      if (obj.dist > state.rangeMax) return false;
+      if (obj.type === 'entity') return state.activeModule === 'entities';
+      if (state.activeModule === 'entities' && state.entityAlertOnly) return false;
+      return true;
+    });
+
+    document.getElementById('objCount').textContent = `OBJ: ${visibleObjects.length}`;
+
+    visibleObjects.forEach(obj => {
+      const ratio = Math.min(0.88, obj.dist / state.rangeMax);
+      const rad = (obj.angle - 90) * (Math.PI / 180);
+      const x = 50 + Math.cos(rad) * (ratio * 44);
+      const y = 50 + Math.sin(rad) * (ratio * 44);
+
+      const dot = document.createElement('div');
+      dot.className = 'blip' + (obj.type === 'entity' ? ' entity' : '');
+      dot.style.left = `${x}%`;
+      dot.style.top = `${y}%`;
+
+      const lbl = document.createElement('span');
+      lbl.className = 'blip-label';
+      lbl.textContent = `${obj.name} ${obj.dist.toFixed(1)}m`;
+      dot.appendChild(lbl);
+      blipsEl.appendChild(dot);
+    });
+  }
+
+  setInterval(() => {
+    if (!state.powerOn || state.batterySec <= 0) return;
+
+    const mod = MODULES[state.activeModule];
+    const drain = 0.25 * state.speedMultiplier * (mod.drainMultiplier + (state.flashlightOn ? 0.35 : 0));
+    state.batterySec = Math.max(0, state.batterySec - drain);
+
+    state.objects.forEach(obj => {
+      obj.angle = (obj.angle + (obj.type === 'entity' ? 7 : 1.5)) % 360;
+      if (obj.type === 'entity') {
+        obj.dist = Math.max(2.0, Math.min(14.5, obj.dist + (Math.random() - 0.52) * 0.8));
+      }
+    });
+
+    if (state.batterySec <= 0) {
+      state.flashlightOn = false;
+      toggleHardwareTorch(false);
+      beep(190, 0.35, 'sawtooth', 0.1);
+    }
+
+    updateUI();
+  }, 250);
+
+  document.getElementById('btnPower').addEventListener('click', () => {
+    vibrate(30);
+    if (state.batterySec <= 0) {
+      beep(180, 0.15, 'sawtooth');
+      return;
+    }
+    state.powerOn = !state.powerOn;
+    if (!state.powerOn) {
+      state.flashlightOn = false;
+      toggleHardwareTorch(false);
+      beep(320, 0.12, 'triangle');
+    } else {
+      state.message = 'Scanner encendido.';
+      beep(680, 0.12, 'sine');
+    }
+    updateUI();
+  });
+
+  document.getElementById('btnLeft').addEventListener('click', () => {
+    if (!state.powerOn || state.batterySec <= 0) return;
+    vibrate(20);
+    beep(480, 0.06, 'square');
+
+    if (state.activeModule === 'entities') {
+      state.entityAlertOnly = !state.entityAlertOnly;
+      state.message = state.entityAlertOnly ? 'Filtro: SOLO ENTIDADES' : 'Filtro: ENTIDADES + OBJETOS';
+    } else if (state.activeModule === 'translator') {
+      state.translatorIdx = (state.translatorIdx + 1) % TRANSLATIONS.length;
+      state.message = `Señal: ${TRANSLATIONS[state.translatorIdx].raw}`;
+    } else {
+      state.rangeMax = state.rangeMax === 15 ? 8 : 15;
+      state.message = `Alcance ajustado a ${state.rangeMax}m`;
+    }
+    updateUI();
+  });
+
+  document.getElementById('btnRight').addEventListener('click', async () => {
+    if (!state.powerOn || state.batterySec <= 0) return;
+    vibrate(30);
+
+    if (state.activeModule === 'flashlight') {
+      state.flashlightOn = !state.flashlightOn;
+      const hw = await toggleHardwareTorch(state.flashlightOn);
+      beep(state.flashlightOn ? 880 : 420, 0.09, 'sine');
+      state.message = state.flashlightOn
+        ? (hw ? 'Linterna LED + Pantalla ON' : 'Linterna Pantalla ON')
+        : 'Linterna apagada';
+    } else if (state.activeModule === 'translator') {
+      beep(740, 0.07, 'triangle');
+      setTimeout(() => beep(980, 0.09, 'triangle'), 75);
+      state.message = TRANSLATIONS[state.translatorIdx].text;
+    } else if (state.activeModule === 'entities') {
+      beep(300, 0.12, 'sawtooth', 0.1);
+      const nearest = state.objects.filter(o => o.type === 'entity').sort((a, b) => a.dist - b.dist)[0];
+      state.message = nearest
+        ? `¡ALERTA! ${nearest.name} a ${nearest.dist.toFixed(1)}m`
+        : 'Sin entidades cercanas';
+    } else {
+      beep(660, 0.07, 'sine');
+      setTimeout(() => beep(880, 0.1, 'sine'), 80);
+      const nearest = state.objects.filter(o => o.type === 'item' && o.dist <= state.rangeMax).sort((a, b) => a.dist - b.dist)[0];
+      state.message = nearest
+        ? `Cerca: ${nearest.name} (${nearest.dist.toFixed(1)}m)`
+        : `Pulso OK (${state.rangeMax}m)`;
+    }
+    updateUI();
+  });
+
+  document.querySelectorAll('.mod-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vibrate(25);
+      const modKey = btn.dataset.mod;
+      state.activeModule = modKey;
+      state.flashlightOn = false;
+      toggleHardwareTorch(false);
+      state.entityAlertOnly = false;
+
+      document.querySelectorAll('.mod-card').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const mod = MODULES[modKey];
+      beep(520, 0.06, 'triangle');
+      setTimeout(() => beep(780, 0.08, 'triangle'), 65);
+      state.message = modKey === 'none'
+        ? 'Módulo retirado (Modo Base).'
+        : `Conectado: ${mod.name} (+${mod.kb} KB)`;
+      updateUI();
+    });
+  });
+
+  document.getElementById('btnSpeed').addEventListener('click', (e) => {
+    vibrate(15);
+    state.speedMultiplier = state.speedMultiplier === 1 ? 10 : 1;
+    e.target.textContent = `${state.speedMultiplier}x`;
+    state.message = `Velocidad de batería: ${state.speedMultiplier}x`;
+    updateUI();
+  });
+
+  document.getElementById('btnCharge').addEventListener('click', () => {
+    vibrate(35);
+    state.batterySec = TOTAL_BATTERY_SEC;
+    state.powerOn = true;
+    state.message = 'Batería recargada (05:00 / 4 barras).';
+    beep(540, 0.07);
+    setTimeout(() => beep(820, 0.11), 80);
+    updateUI();
+  });
+
+  updateUI();
+</script>
+</body>
+</html>

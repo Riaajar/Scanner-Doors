@@ -1,0 +1,19 @@
+{
+  "name": "DOORS Scanner OS",
+  "short_name": "Scanner OS",
+  "description": "Simulador interactivo del Scanner de DOORS con módulos intercambiables y batería de 4 barras.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e0b",
+  "theme_color": "#32412c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
